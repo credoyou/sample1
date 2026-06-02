@@ -1,0 +1,384 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Gomoku (Omok) Game - Celestial Edition</title>
+    <style>
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: #e0e6ed;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            height: 100vh;
+            margin: 0;
+            user-select: none; /* 텍스트 선택 방지 */
+        }
+
+        h1 {
+            color: #2c3e50;
+            margin-bottom: 5px;
+            font-size: 2.5rem;
+            text-shadow: 1px 1px 2px rgba(0,0,0,0.1);
+        }
+
+        /* 게임 영역 전체 레이아웃 (3열: God - Board - Goddess) */
+        #game-container {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 20px; /* 양 옆 이미지와 보드 간격 */
+        }
+
+        /* 플레이어 이미지 컨테이너 */
+        .player-container {
+            width: 250px;
+            height: 400px;
+            border-radius: 15px;
+            overflow: hidden;
+            box-shadow: 0 4px 10px rgba(0,0,0,0.2);
+            transition: all 0.3s ease;
+            position: relative;
+            background-color: rgba(255, 255, 255, 0.5);
+            border: 2px solid transparent;
+        }
+
+        /* 차례 하이라이트 스타일 */
+        .player-container.active-player {
+            border-color: #4f46e5;
+            box-shadow: 0 0 25px rgba(79, 70, 229, 0.6);
+            transform: scale(1.05); /* 약간 확대 */
+        }
+
+        /* 플레이어 이미지 */
+        .player-img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            object-position: center;
+        }
+
+        /* 차례/돌 색상 표시 */
+        .player-info {
+            position: absolute;
+            bottom: 0;
+            left: 0;
+            width: 100%;
+            background-color: rgba(0, 0, 0, 0.7);
+            color: white;
+            text-align: center;
+            padding: 10px 0;
+            font-weight: bold;
+            font-size: 1.1rem;
+        }
+
+        /* 흑/백 돌 색상에 따른 텍스트 색상 */
+        .player-container.black-player .player-info { color: #f0f2f5; }
+        .player-container.white-player .player-info { color: #2c3e50; }
+
+        /* 오목판 전체 스타일 (기존보다 더 세련되게) */
+        #board {
+            display: grid;
+            grid-template-columns: repeat(15, 38px);
+            grid-template-rows: repeat(15, 38px);
+            background-color: #e3a857; /* 따뜻한 나무색 */
+            border: 3px solid #8b5a2b;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.3);
+            padding: 15px;
+            border-radius: 8px;
+            cursor: pointer;
+        }
+
+        /* 격자 및 돌이 놓일 공간 */
+        .cell {
+            width: 38px;
+            height: 38px;
+            position: relative;
+            border: 1px solid #c99351; /* 미세한 격자선 */
+            box-sizing: border-box; /* 테두리 포함 크기 */
+        }
+
+        /* 마우스 호버 효과 (놓을 위치 표시) */
+        .cell:not(.taken):hover::after {
+            content: "";
+            position: absolute;
+            top: 4px;
+            left: 4px;
+            width: 30px;
+            height: 30px;
+            border-radius: 50%;
+            border: 2px solid;
+            box-sizing: border-box;
+            z-index: 5;
+            opacity: 0.5;
+        }
+        /* 현재 플레이어에 따른 호버 색상 */
+        #board.black-turn .cell:hover::after { border-color: black; }
+        #board.white-turn .cell:hover::after { border-color: white; }
+
+        /* 바둑돌 스타일 (그라데이션 및 그림자 강화) */
+        .stone {
+            position: absolute;
+            top: 4px;
+            left: 4px;
+            width: 30px;
+            height: 30px;
+            border-radius: 50%;
+            z-index: 10;
+            box-shadow: 2px 4px 6px rgba(0,0,0,0.4);
+            transition: transform 0.1s ease-out;
+            transform: scale(1.1); /* 약간 크게 생성 */
+        }
+        /* 생성 시 애니메이션 */
+        .cell.taken .stone {
+            transform: scale(1);
+        }
+
+        .stone.black {
+            background: radial-gradient(circle at 35% 35%, #555 10%, #111 50%, #000 80%);
+        }
+
+        .stone.white {
+            background: radial-gradient(circle at 35% 35%, #fff 20%, #ddd 60%, #bbb 90%);
+            border: 1px solid #a0a0a0;
+        }
+
+        /* 게임 상태 표시 (보드 상단) */
+        #status-area {
+            text-align: center;
+            margin-bottom: 20px;
+            height: 50px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        #status-msg {
+            font-size: 1.4rem;
+            font-weight: bold;
+            color: #333;
+            background-color: white;
+            padding: 10px 20px;
+            border-radius: 25px;
+            box-shadow: 0 3px 8px rgba(0,0,0,0.15);
+            transition: all 0.3s ease;
+        }
+
+        /* 승리 메시지 스타일 */
+        .winner-msg {
+            background-color: #e6fffa !important;
+            color: #065f46 !important;
+            border: 2px solid #34d399;
+        }
+
+        /* 하단 버튼 및 정보 영역 */
+        #controls {
+            margin-top: 30px;
+            display: flex;
+            gap: 15px;
+            align-items: center;
+        }
+
+        /* 리셋 버튼 */
+        #reset-btn {
+            padding: 12px 30px;
+            font-size: 1.1rem;
+            font-weight: bold;
+            background: linear-gradient(to right, #4f46e5, #4338ca);
+            color: white;
+            border: none;
+            border-radius: 30px;
+            cursor: pointer;
+            box-shadow: 0 5px 10px rgba(0,0,0,0.2);
+            transition: all 0.2s;
+        }
+
+        #reset-btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 7px 15px rgba(0,0,0,0.25);
+        }
+        
+        #reset-btn:active {
+            transform: translateY(1px);
+        }
+
+        /* 개발자 정보 */
+        #footer {
+            margin-top: auto;
+            margin-bottom: 10px;
+            color: #777;
+            font-size: 0.8rem;
+        }
+    </style>
+</head>
+<body>
+
+    <h1>Gomoku</h1>
+
+    <div id="status-area">
+        <div id="status-msg">흑돌(Black)의 차례입니다.</div>
+    </div>
+
+    <div id="game-container">
+        <div id="black-player" class="player-container black-player active-player">
+            <img src="image/God.png" alt="Black Player (God)" class="player-img">
+            <div class="player-info">Black (흑)</div>
+        </div>
+
+        <div id="board" class="black-turn"></div>
+
+        <div id="white-player" class="player-container white-player">
+            <img src="image/Goddess.png" alt="White Player (Goddess)" class="player-img">
+            <div class="player-info">White (백)</div>
+        </div>
+    </div>
+
+    <div id="controls">
+        <button id="reset-btn" onclick="resetGame()">게임 초기화</button>
+    </div>
+
+    <div id="footer">Created by AI for Gomoku Fans</div>
+
+    <script>
+        const BOARD_SIZE = 15;
+        let boardArr = [];
+        let currentPlayer = 1; // 1: 흑돌, 2: 백돌
+        let isGameOver = false;
+
+        const boardEl = document.getElementById('board');
+        const statusEl = document.getElementById('status-msg');
+        const blackPlayerEl = document.getElementById('black-player');
+        const whitePlayerEl = document.getElementById('white-player');
+
+        // 게임판 생성
+        function createBoard() {
+            boardEl.innerHTML = '';
+            boardArr = Array(BOARD_SIZE).fill(0).map(() => Array(BOARD_SIZE).fill(0));
+            
+            for (let r = 0; r < BOARD_SIZE; r++) {
+                for (let c = 0; c < BOARD_SIZE; c++) {
+                    const cell = document.createElement('div');
+                    cell.classList.add('cell');
+                    cell.dataset.row = r;
+                    cell.dataset.col = c;
+                    cell.addEventListener('click', handleCellClick);
+                    boardEl.appendChild(cell);
+                }
+            }
+        }
+
+        // 클릭 이벤트 처리
+        function handleCellClick(e) {
+            if (isGameOver) return;
+
+            const row = parseInt(e.currentTarget.dataset.row);
+            const col = parseInt(e.currentTarget.dataset.col);
+
+            // 이미 돌이 놓여있는 경우 무시
+            if (boardArr[row][col] !== 0) return;
+
+            // 데이터 갱신
+            boardArr[row][col] = currentPlayer;
+            e.currentTarget.classList.add('taken');
+            
+            // 돌 그리기
+            const stone = document.createElement('div');
+            stone.classList.add('stone', currentPlayer === 1 ? 'black' : 'white');
+            e.currentTarget.appendChild(stone);
+
+            // 승리 판정 (정확한 오목 확인 로직)
+            if (checkWin(row, col, currentPlayer)) {
+                statusEl.textContent = `🎉 승리! ${currentPlayer === 1 ? '흑돌(Black)' : '백돌(White)'} 플레이어가 이겼습니다!`;
+                statusEl.classList.add('winner-msg');
+                isGameOver = true;
+                return;
+            }
+
+            // 무승부 체크
+            if (boardArr.flat().every(cell => cell !== 0)) {
+                statusEl.textContent = '무승부입니다!';
+                isGameOver = true;
+                return;
+            }
+
+            // 차례 전환 및 하이라이트 업데이트
+            switchPlayer();
+        }
+
+        // 승리 조건 체크 (정확한 오목 확인)
+        function checkWin(r, c, player) {
+            // 네 가지 방향 (가로, 세로, 우하향 대각선 \, 우상향 대각선 /)
+            const directions = [
+                { dr: 0, dc: 1 },  // 가로
+                { dr: 1, dc: 0 },  // 세로
+                { dr: 1, dc: 1 },  // \
+                { dr: 1, dc: -1 }  // /
+            ];
+
+            for (const { dr, dc } of directions) {
+                let count = 1; // 현재 놓은 돌 포함
+
+                // 양방향으로 연속된 같은 색상의 돌 개수 세기
+                // 양의 방향
+                let nr = r + dr;
+                let nc = c + dc;
+                while (nr >= 0 && nr < BOARD_SIZE && nc >= 0 && nc < BOARD_SIZE && boardArr[nr][nc] === player) {
+                    count++;
+                    nr += dr;
+                    nc += dc;
+                }
+
+                // 음의 방향
+                nr = r - dr;
+                nc = c - dc;
+                while (nr >= 0 && nr < BOARD_SIZE && nc >= 0 && nc < BOARD_SIZE && boardArr[nr][nc] === player) {
+                    count++;
+                    nr -= dr;
+                    nc -= dc;
+                }
+
+                // 정확히 5개이거나 그 이상일 때 승리 (육목 인정 룰)
+                if (count >= 5) return true;
+            }
+            return false;
+        }
+
+        // 차례 전환 및 UI 업데이트
+        function switchPlayer() {
+            currentPlayer = currentPlayer === 1 ? 2 : 1;
+            
+            // 상태 메시지 업데이트
+            statusEl.textContent = `${currentPlayer === 1 ? '흑돌(Black)' : '백돌(White)'}의 차례입니다.`;
+            
+            // 보드 호버 클래스 업데이트
+            boardEl.className = currentPlayer === 1 ? 'black-turn' : 'white-turn';
+            
+            // 양 옆 이미지 하이라이트 업데이트
+            if (currentPlayer === 1) {
+                blackPlayerEl.classList.add('active-player');
+                whitePlayerEl.classList.remove('active-player');
+            } else {
+                blackPlayerEl.classList.remove('active-player');
+                whitePlayerEl.classList.add('active-player');
+            }
+        }
+
+        // 게임 리셋
+        function resetGame() {
+            isGameOver = false;
+            currentPlayer = 1;
+            statusEl.textContent = '흑돌(Black)의 차례입니다.';
+            statusEl.className = '';
+            boardEl.className = 'black-turn';
+            blackPlayerEl.classList.add('active-player');
+            whitePlayerEl.classList.remove('active-player');
+            createBoard();
+        }
+
+        // 초기 실행
+        createBoard();
+    </script>
+</body>
+</html>
